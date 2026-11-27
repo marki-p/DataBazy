@@ -8,6 +8,9 @@ CREATE DATABASE IF NOT EXISTS `concert_ua_db`
 
 USE `concert_ua_db`;
 
+DROP TABLE IF EXISTS `orders_update_log`;
+DROP TABLE IF EXISTS `venues_delete_log`;
+DROP TABLE IF EXISTS `event_reviews`;
 DROP TABLE IF EXISTS `payments`;
 DROP TABLE IF EXISTS `order_items`;
 DROP TABLE IF EXISTS `orders`;

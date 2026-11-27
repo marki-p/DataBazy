@@ -1,3 +1,5 @@
+import datetime
+from decimal import Decimal
 from my_project.utils.db import db
 from my_project.auth.domain.models import (
     Venue,
@@ -10,8 +12,17 @@ from my_project.auth.domain.models import (
     Order,
     OrderItem,
     Payment,
+    EventReview,
 )
 from .general_dao import GeneralDAO
+
+
+def _serialize_value(val):
+    if isinstance(val, (datetime.datetime, datetime.date, datetime.time)):
+        return val.isoformat()
+    if isinstance(val, Decimal):
+        return float(val)
+    return val
 
 
 class VenueDAO(GeneralDAO):
@@ -87,3 +98,38 @@ class EventArtistDAO(GeneralDAO):
         db.session.delete(item)
         db.session.commit()
         return True
+
+
+class EventReviewDAO(GeneralDAO):
+    def __init__(self):
+        super().__init__(EventReview)
+
+    def get_by_event(self, event_id):
+        return EventReview.query.filter_by(event_id=event_id).all()
+
+
+class StoredProcedureDAO:
+    def call_procedure(self, proc_name, args=()):
+        if db.engine.dialect.name != "mysql":
+            raise RuntimeError("Stored procedures require a MySQL database connection")
+        raw_conn = db.session.connection().connection
+        cursor = raw_conn.cursor()
+        try:
+            cursor.callproc(proc_name, args)
+            rows = []
+            while True:
+                if cursor.description:
+                    columns = [col[0] for col in cursor.description]
+                    rows = [
+                        {col: _serialize_value(val) for col, val in zip(columns, row)}
+                        for row in cursor.fetchall()
+                    ]
+                if not cursor.nextset():
+                    break
+            db.session.commit()
+            return rows
+        except Exception:
+            db.session.rollback()
+            raise
+        finally:
+            cursor.close()

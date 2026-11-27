@@ -10,6 +10,8 @@ from .controllers import (
     OrderItemController,
     PaymentController,
     EventArtistController,
+    EventReviewController,
+    StoredProcedureController,
 )
 
 __all__ = [
@@ -24,4 +26,6 @@ __all__ = [
     "OrderItemController",
     "PaymentController",
     "EventArtistController",
+    "EventReviewController",
+    "StoredProcedureController",
 ]

@@ -24,9 +24,16 @@ def home():
             "payments": "/api/payments",
             "order_items": "/api/order-items",
             "event_artists": "/api/event-artists",
+            "event_reviews": "/api/event-reviews",
             "relationship_m1_venue_events": "/api/venues/<id>/events",
             "relationship_m1_customer_orders": "/api/customers/<id>/orders",
+            "relationship_m1_event_reviews": "/api/events/<id>/reviews",
             "relationship_mm_event_artists": "/api/events/<id>/artists",
             "relationship_mm_artist_events": "/api/artists/<id>/events",
+            "sp_insert_artist": "POST /api/procedures/artists",
+            "sp_link_event_artist": "POST /api/procedures/event-artists",
+            "sp_insert_noname_artists": "POST /api/procedures/artists/noname",
+            "sp_ticket_price_stats": "GET /api/procedures/tickets/stats",
+            "sp_split_artists_cursor": "POST /api/procedures/artists/split-cursor",
         }
     })

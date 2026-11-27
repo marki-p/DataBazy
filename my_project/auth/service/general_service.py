@@ -11,8 +11,7 @@ class GeneralService:
         if not isinstance(data, dict):
             return data
         parsed = dict(data)
-        columns = self.dao.model.__table__.columns
-        for col in columns:
+        for col in self.dao.model.__table__.columns:
             if col.name not in parsed:
                 continue
             val = parsed[col.name]

@@ -33,7 +33,10 @@ class GeneralController:
             return jsonify({"error": str(e)}), 400
 
     def delete(self, entity_id):
-        success = self.service.delete(entity_id)
-        if not success:
-            return jsonify({"error": "Resource not found"}), 404
-        return jsonify({"message": "Resource deleted successfully"}), 200
+        try:
+            success = self.service.delete(entity_id)
+            if not success:
+                return jsonify({"error": "Resource not found"}), 404
+            return jsonify({"message": "Resource deleted successfully"}), 200
+        except Exception as e:
+            return jsonify({"error": str(e)}), 400

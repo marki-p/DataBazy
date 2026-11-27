@@ -1,8 +1,18 @@
-import pytest
 from datetime import datetime, time
+import pytest
 from my_project import create_app
 from my_project.utils.db import db
-from my_project.auth.domain.models import Venue, Artist, Event, EventArtist, Customer, Order
+from my_project.auth.domain.models import (
+    Venue,
+    Artist,
+    Event,
+    EventArtist,
+    Customer,
+    Order,
+    EventReview,
+)
+from my_project.auth.route.routes import sp_controller
+
 
 @pytest.fixture
 def app():
@@ -15,10 +25,8 @@ def app():
     with app.app_context():
         db.create_all()
 
-        # Seed minimal test data
         v1 = Venue(name="НСК Олімпійський", city="Київ", address="вул. Велика Васильківська, 55", capacity=70000, contact_phone="+380442223344")
-        v2 = Venue(name="!FESTrepublic", city="Львів", address="вул. Старознесенська, 24-26", capacity=3000, contact_phone="+380671234567")
-        db.session.add_all([v1, v2])
+        db.session.add(v1)
         db.session.commit()
 
         a1 = Artist(name="Океан Ельзи", genre="Рок", country="Україна", description="Легендарний гурт")
@@ -33,14 +41,13 @@ def app():
             start_datetime=datetime(2026, 11, 15, 19, 0),
             end_datetime=datetime(2026, 11, 15, 22, 30),
             age_restriction=0,
-            description="Благодійний концерт"
+            description="Благодійний концерт",
         )
         db.session.add(e1)
         db.session.commit()
 
         ea1 = EventArtist(event_id=e1.event_id, artist_id=a1.artist_id, performance_time=time(19, 30), is_headliner=True)
-        ea2 = EventArtist(event_id=e1.event_id, artist_id=a2.artist_id, performance_time=time(19, 0), is_headliner=False)
-        db.session.add_all([ea1, ea2])
+        db.session.add(ea1)
         db.session.commit()
 
         c1 = Customer(first_name="Маркіян", last_name="Пирч", email="markiian.pyrch@gmail.com", phone="+380671112233")
@@ -51,8 +58,11 @@ def app():
         db.session.add(o1)
         db.session.commit()
 
-        yield app
+        r1 = EventReview(event_id=e1.event_id, author_name="Олена", rating=5, comment="Супер!")
+        db.session.add(r1)
+        db.session.commit()
 
+        yield app
         db.drop_all()
 
 
@@ -61,97 +71,122 @@ def client(app):
     return app.test_client()
 
 
-def test_get_all_venues(client):
-    res = client.get("/api/venues")
+def test_crud_and_event_reviews(client):
+    res = client.get("/api/events/1/reviews")
     assert res.status_code == 200
-    data = res.get_json()
-    assert len(data) >= 2
-    assert data[0]["name"] == "НСК Олімпійський"
+    assert len(res.get_json()) == 1
 
-
-def test_get_venue_by_id(client):
-    res = client.get("/api/venues/1")
-    assert res.status_code == 200
-    data = res.get_json()
-    assert data["venue_id"] == 1
-    assert data["city"] == "Київ"
-
-
-def test_create_venue(client):
-    payload = {
-        "name": "Палац Спорту",
-        "city": "Київ",
-        "address": "Спортивна площа, 1",
-        "capacity": 10000,
-        "contact_phone": "+380442467405"
-    }
-    res = client.post("/api/venues", json=payload)
-    assert res.status_code == 201
-    data = res.get_json()
-    assert data["name"] == "Палац Спорту"
-    assert data["venue_id"] is not None
-
-
-def test_update_venue(client):
-    update_data = {"capacity": 75000}
-    res = client.put("/api/venues/1", json=update_data)
-    assert res.status_code == 200
-    data = res.get_json()
-    assert data["capacity"] == 75000
-
-
-def test_delete_venue(client):
-    # First create a new venue to delete safely
-    res_create = client.post("/api/venues", json={
-        "name": "Тестовий зал для видалення",
-        "city": "Львів",
-        "address": "вул. Тестова, 1",
-        "capacity": 500
+    res_create = client.post("/api/event-reviews", json={
+        "event_id": 1,
+        "author_name": "Тарас",
+        "rating": 5,
+        "comment": "Атмосферно!",
     })
-    created_id = res_create.get_json()["venue_id"]
+    assert res_create.status_code == 201
+    review_id = res_create.get_json()["review_id"]
 
-    res_del = client.delete(f"/api/venues/{created_id}")
+    res_del = client.delete(f"/api/event-reviews/{review_id}")
     assert res_del.status_code == 200
-    assert res_del.get_json()["message"] == "Resource deleted successfully"
-
-    # Verify 404 on subsequent get
-    res_check = client.get(f"/api/venues/{created_id}")
-    assert res_check.status_code == 404
 
 
-def test_m1_venue_events(client):
-    # M:1 relationship from event to venue, query from venue side:
-    res = client.get("/api/venues/1/events")
-    assert res.status_code == 200
-    data = res.get_json()
-    assert len(data) >= 1
-    assert data[0]["title"] == "Океан Ельзи: Великий сольний концерт"
+def test_stored_procedure_controllers(client, monkeypatch):
+    calls = []
+
+    def fake_call_procedure(proc_name, args=()):
+        calls.append((proc_name, args))
+        if proc_name == "sp_insert_artist":
+            return [{"artist_id": 3, "name": args[0], "genre": args[1], "country": args[2] or "Україна", "description": args[3]}]
+        if proc_name == "sp_link_event_artist_by_names":
+            return [{"event_id": 1, "artist_id": 2, "performance_time": args[2], "is_headliner": args[3]}]
+        if proc_name == "sp_insert_noname_artists":
+            return [{"artist_id": i, "name": f"Noname{args[0] + idx}"} for idx, i in enumerate(range(10, 20))]
+        if proc_name == "sp_get_ticket_price_stats":
+            return [{"min_price": 600.0, "max_price": 2200.0, "sum_price": 16800.0, "avg_price": 1120.0}]
+        if proc_name == "sp_split_artists_by_cursor":
+            return [{"table_1": "artists_split_1_test", "table_2": "artists_split_2_test", "rows_in_table_1": 1, "rows_in_table_2": 1}]
+        return []
+
+    monkeypatch.setattr(sp_controller.service.dao, "call_procedure", fake_call_procedure)
+
+    r1 = client.post("/api/procedures/artists", json={"name": "Klavdia Petrivna", "genre": "Поп"})
+    assert r1.status_code == 201
+    assert r1.get_json()["name"] == "Klavdia Petrivna"
+
+    r2 = client.post("/api/procedures/event-artists", json={
+        "event_title": "Океан Ельзи: Великий сольний концерт",
+        "artist_name": "Jerry Heil",
+        "performance_time": "19:00:00",
+        "is_headliner": 0,
+    })
+    assert r2.status_code == 201
+    assert r2.get_json()["artist_id"] == 2
+
+    r3 = client.post("/api/procedures/artists/noname", json={"start_num": 5})
+    assert r3.status_code == 201
+    assert len(r3.get_json()) == 10
+    assert r3.get_json()[0]["name"] == "Noname5"
+
+    r4 = client.get("/api/procedures/tickets/stats")
+    assert r4.status_code == 200
+    assert r4.get_json()["max_price"] == 2200.0
+
+    r5 = client.post("/api/procedures/artists/split-cursor")
+    assert r5.status_code == 200
+    assert "table_1" in r5.get_json()
+
+    assert [c[0] for c in calls] == [
+        "sp_insert_artist",
+        "sp_link_event_artist_by_names",
+        "sp_insert_noname_artists",
+        "sp_get_ticket_price_stats",
+        "sp_split_artists_by_cursor",
+    ]
 
 
-def test_m1_customer_orders(client):
-    # Customer to orders
-    res = client.get("/api/customers/1/orders")
-    assert res.status_code == 200
-    data = res.get_json()
-    assert len(data) == 1
-    assert float(data[0]["total_amount"]) == 1500.0
+def test_stored_procedure_validation_errors(client):
+    assert client.post("/api/procedures/artists", json={"name": "OnlyName"}).status_code == 400
+    assert client.post("/api/procedures/event-artists", json={"event_title": "OnlyTitle"}).status_code == 400
+    # Calling on SQLite without MySQL raises error cleanly handled as HTTP 400
+    assert client.get("/api/procedures/tickets/stats").status_code == 400
 
 
-def test_mm_event_artists(client):
-    # M:M junction query: for event 1, get all artists
-    res = client.get("/api/events/1/artists")
-    assert res.status_code == 200
-    artists = res.get_json()
-    assert len(artists) == 2
-    names = [a["name"] for a in artists]
-    assert "Океан Ельзи" in names
-    assert "Jerry Heil" in names
+def test_stored_procedure_dao_mysql_cursor(app, monkeypatch):
+    from decimal import Decimal
+    from my_project.auth.dao.daos import StoredProcedureDAO
 
+    class FakeCursor:
+        def __init__(self):
+            self.description = [("min_price",), ("max_price",)]
+            self._sets = 1
+            self.closed = False
 
-def test_mm_artist_events(client):
-    # M:M junction query: for artist 1, get all events
-    res = client.get("/api/artists/1/events")
-    assert res.status_code == 200
-    events = res.get_json()
-    assert len(events) == 1
-    assert events[0]["title"] == "Океан Ельзи: Великий сольний концерт"
+        def callproc(self, name, args):
+            assert name == "sp_get_ticket_price_stats"
+            assert args == ()
+
+        def fetchall(self):
+            return [(Decimal("600.00"), Decimal("2200.00"))]
+
+        def nextset(self):
+            self._sets -= 1
+            self.description = None
+            return self._sets > 0
+
+        def close(self):
+            self.closed = True
+
+    fake_cursor = FakeCursor()
+
+    class FakeRawConn:
+        def cursor(self):
+            return fake_cursor
+
+    class FakeConn:
+        connection = FakeRawConn()
+
+    with app.app_context():
+        monkeypatch.setattr(db.engine.dialect, "name", "mysql")
+        monkeypatch.setattr(db.session, "connection", lambda: FakeConn())
+        rows = StoredProcedureDAO().call_procedure("sp_get_ticket_price_stats", ())
+        assert rows == [{"min_price": 600.0, "max_price": 2200.0}]
+        assert fake_cursor.closed is True

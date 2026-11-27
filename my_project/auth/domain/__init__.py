@@ -10,6 +10,7 @@ from .models import (
     Order,
     OrderItem,
     Payment,
+    EventReview,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "Order",
     "OrderItem",
     "Payment",
+    "EventReview",
 ]

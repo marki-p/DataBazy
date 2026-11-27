@@ -10,6 +10,8 @@ from .services import (
     OrderItemService,
     PaymentService,
     EventArtistService,
+    EventReviewService,
+    StoredProcedureService,
 )
 
 __all__ = [
@@ -24,4 +26,6 @@ __all__ = [
     "OrderItemService",
     "PaymentService",
     "EventArtistService",
+    "EventReviewService",
+    "StoredProcedureService",
 ]

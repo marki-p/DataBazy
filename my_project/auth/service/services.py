@@ -9,6 +9,8 @@ from my_project.auth.dao import (
     OrderItemDAO,
     PaymentDAO,
     EventArtistDAO,
+    EventReviewDAO,
+    StoredProcedureDAO,
 )
 from .general_service import GeneralService
 
@@ -80,3 +82,39 @@ class EventArtistService(GeneralService):
 
     def delete_link(self, event_id, artist_id):
         return self.dao.delete_by_composite_id(event_id, artist_id)
+
+
+class EventReviewService(GeneralService):
+    def __init__(self):
+        super().__init__(EventReviewDAO())
+
+    def get_by_event(self, event_id):
+        reviews = self.dao.get_by_event(event_id)
+        return [r.to_dto() for r in reviews]
+
+
+class StoredProcedureService:
+    def __init__(self, dao=None):
+        self.dao = dao or StoredProcedureDAO()
+
+    def insert_artist(self, name, genre, country=None, description=None):
+        rows = self.dao.call_procedure("sp_insert_artist", (name, genre, country, description))
+        return rows[0] if rows else {}
+
+    def link_event_artist_by_names(self, event_title, artist_name, performance_time=None, is_headliner=0):
+        rows = self.dao.call_procedure(
+            "sp_link_event_artist_by_names",
+            (event_title, artist_name, performance_time, int(bool(is_headliner))),
+        )
+        return rows[0] if rows else {}
+
+    def insert_noname_artists(self, start_num=1):
+        return self.dao.call_procedure("sp_insert_noname_artists", (int(start_num),))
+
+    def get_ticket_price_stats(self):
+        rows = self.dao.call_procedure("sp_get_ticket_price_stats", ())
+        return rows[0] if rows else {}
+
+    def split_artists_by_cursor(self):
+        rows = self.dao.call_procedure("sp_split_artists_by_cursor", ())
+        return rows[0] if rows else {}

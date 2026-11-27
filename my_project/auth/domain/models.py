@@ -144,3 +144,14 @@ class Payment(db.Model, DTOModelMixin):
     transaction_reference = db.Column(db.String(100), nullable=True)
 
     order = db.relationship("Order", back_populates="payments", lazy="select")
+
+
+class EventReview(db.Model, DTOModelMixin):
+    __tablename__ = "event_reviews"
+    review_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    # 1:M referential integrity with events is enforced by MySQL triggers instead of physical FK
+    event_id = db.Column(db.Integer, nullable=False)
+    author_name = db.Column(db.String(100), nullable=False)
+    rating = db.Column(db.Integer, nullable=False)
+    comment = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)

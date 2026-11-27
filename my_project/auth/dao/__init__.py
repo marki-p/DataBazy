@@ -10,6 +10,8 @@ from .daos import (
     OrderItemDAO,
     PaymentDAO,
     EventArtistDAO,
+    EventReviewDAO,
+    StoredProcedureDAO,
 )
 
 __all__ = [
@@ -24,4 +26,6 @@ __all__ = [
     "OrderItemDAO",
     "PaymentDAO",
     "EventArtistDAO",
+    "EventReviewDAO",
+    "StoredProcedureDAO",
 ]

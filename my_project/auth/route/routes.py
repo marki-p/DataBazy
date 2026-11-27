@@ -10,6 +10,8 @@ from my_project.auth.controller import (
     OrderItemController,
     PaymentController,
     EventArtistController,
+    EventReviewController,
+    StoredProcedureController,
 )
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
@@ -25,6 +27,8 @@ order_controller = OrderController()
 order_item_controller = OrderItemController()
 payment_controller = PaymentController()
 event_artist_controller = EventArtistController()
+event_review_controller = EventReviewController()
+sp_controller = StoredProcedureController()
 
 
 def register_crud(bp, prefix, controller):
@@ -45,6 +49,7 @@ register_crud(api_bp, "tickets", ticket_controller)
 register_crud(api_bp, "orders", order_controller)
 register_crud(api_bp, "order-items", order_item_controller)
 register_crud(api_bp, "payments", payment_controller)
+register_crud(api_bp, "event-reviews", event_review_controller)
 
 # EventArtist (Junction table)
 api_bp.add_url_rule("/event-artists", "event_artists_find_all", event_artist_controller.find_all, methods=["GET"])
@@ -59,7 +64,15 @@ api_bp.add_url_rule(
 # Relationship M:1 routes
 api_bp.add_url_rule("/venues/<int:venue_id>/events", "venue_events", venue_controller.get_events, methods=["GET"])
 api_bp.add_url_rule("/customers/<int:customer_id>/orders", "customer_orders", customer_controller.get_orders, methods=["GET"])
+api_bp.add_url_rule("/events/<int:event_id>/reviews", "event_reviews_by_event", event_review_controller.get_by_event, methods=["GET"])
 
 # Relationship M:M routes (via junction table)
 api_bp.add_url_rule("/events/<int:event_id>/artists", "event_artists_list", event_controller.get_artists, methods=["GET"])
 api_bp.add_url_rule("/artists/<int:artist_id>/events", "artist_events_list", artist_controller.get_events, methods=["GET"])
+
+# Lab 5 Stored Procedure routes
+api_bp.add_url_rule("/procedures/artists", "sp_insert_artist", sp_controller.insert_artist, methods=["POST"])
+api_bp.add_url_rule("/procedures/event-artists", "sp_link_event_artist", sp_controller.link_event_artist, methods=["POST"])
+api_bp.add_url_rule("/procedures/artists/noname", "sp_insert_noname_artists", sp_controller.insert_noname_artists, methods=["POST"])
+api_bp.add_url_rule("/procedures/tickets/stats", "sp_ticket_price_stats", sp_controller.get_ticket_price_stats, methods=["GET"])
+api_bp.add_url_rule("/procedures/artists/split-cursor", "sp_split_artists_cursor", sp_controller.split_artists_by_cursor, methods=["POST"])
