@@ -11,9 +11,4 @@ setup(
         "PyMySQL>=1.1.0",
         "PyYAML>=6.0.1",
     ],
-    entry_points={
-        "console_scripts": [
-            "concert-backend=app:main",
-        ],
-    },
 )

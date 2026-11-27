@@ -152,9 +152,9 @@ def seed():
             Ticket(ticket_id=10, event_id=5, seat_id=10, price=1500.00, status='SOLD', barcode='TCK-JM-2026-001'),
             Ticket(ticket_id=11, event_id=5, seat_id=11, price=1500.00, status='SOLD', barcode='TCK-JM-2026-002'),
             Ticket(ticket_id=12, event_id=5, seat_id=12, price=950.00, status='RESERVED', barcode='TCK-JM-2026-003'),
-            Ticket(ticket_id=13, event_id=6, seat_id=13, price=800.00, status='SOLD', barcode='TCK-BB-2026-001'),
-            Ticket(ticket_id=14, event_id=7, seat_id=14, price=1300.00, status='AVAILABLE', barcode='TCK-JS-2026-001'),
-            Ticket(ticket_id=15, event_id=8, seat_id=15, price=650.00, status='AVAILABLE', barcode='TCK-OC-2026-001'),
+            Ticket(ticket_id=13, event_id=6, seat_id=1, price=800.00, status='SOLD', barcode='TCK-BB-2026-001'),
+            Ticket(ticket_id=14, event_id=7, seat_id=8, price=1300.00, status='AVAILABLE', barcode='TCK-JS-2026-001'),
+            Ticket(ticket_id=15, event_id=8, seat_id=10, price=650.00, status='AVAILABLE', barcode='TCK-OC-2026-001'),
         ]
         db.session.add_all(tickets)
         db.session.commit()

@@ -18,7 +18,7 @@
 
 Для `GET /api/venues/2` Flask викликає `VenueController.find_by_id(entity_id=2)`, успадкований від `GeneralController`. Той передає id у `VenueService`, сервіс — у `VenueDAO`, а DAO робить `db.session.get(Venue, 2)`. Сервіс перетворює модель на словник через `to_dto()`, контролер віддає `jsonify` з кодом 200 або `{"error": "Resource not found"}` з 404. Контролер знає про HTTP, сервіс про DTO, DAO про сесію.
 
-Перш ніж щось міняти, варто знати три речі. `GeneralService.create` робить `self.dao.model(**data)`, тобто JSON іде прямо в конструктор моделі: зайве поле дасть 400, а типи ніхто не конвертує, тож дата потрапляє в колонку `DateTime` рядком. `GeneralDAO.update` пропускає поля первинного ключа, тому зміна `venue_id` через PUT мовчки ігнорується. А `delete` не обгорнутий у `try`, і `IntegrityError` при видаленні повертається HTML-сторінкою 500.
+Перш ніж щось міняти, варто знати три речі. `GeneralService.create` робить `self.dao.model(**data)`, тобто JSON іде в конструктор моделі: зайве поле дасть 400, а ISO-рядки для колонок `DateTime`, `Date` і `Time` автоматично конвертуються у відповідні Python-об'єкти в `create()` та `update()`. `GeneralDAO.update` пропускає поля первинного ключа, тому зміна `venue_id` через PUT мовчки ігнорується. А `delete` не обгорнутий у `try`, і `IntegrityError` при видаленні повертається HTML-сторінкою 500.
 
 ### DTOModelMixin
 
@@ -56,8 +56,8 @@ erDiagram
   tickets ||--o| order_items : "продано в"
   orders ||--o{ payments : "оплата"
   event_artists {
-    int event_id PK, FK
-    int artist_id PK, FK
+    int event_id PK,FK
+    int artist_id PK,FK
   }
 ```
 
@@ -192,7 +192,7 @@ curl -s localhost:5000/api/customers/1/orders | jq
 </details>
 
 <details>
-<summary><b>Додавання в лайнап: MySQL проти SQLite</b></summary>
+<summary><b>Додавання в лайнап</b></summary>
 
 ```bash
 curl -s -X POST localhost:5000/api/event-artists \
@@ -200,22 +200,14 @@ curl -s -X POST localhost:5000/api/event-artists \
   -d '{"event_id": 2, "artist_id": 8, "performance_time": "20:30:00"}' | jq
 ```
 
-На MySQL рядок часу проходить як є. На SQLite це 400 (скорочено):
-
-```json
-{
-  "error": "(builtins.TypeError) SQLite Time type only accepts Python time objects as input. ..."
-}
-```
-
-Без `performance_time` запит проходить на обох базах і повертає 201:
+`GeneralService` конвертує ISO-рядок часу в `datetime.time`, тому запит повертає 201 і на MySQL, і на SQLite:
 
 ```json
 {
   "artist_id": 8,
   "event_id": 2,
   "is_headliner": false,
-  "performance_time": null
+  "performance_time": "20:30:00"
 }
 ```
 
@@ -255,16 +247,10 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-> [!WARNING]
-> У `data.sql` злиплися частини лексем: `utf8mb4COLLATE`, `IFEXISTS`, `RESTRICTON`, `CASCADEON`, `DEFAULTNULL`, `SELECTtable_name`, дати `'2026-09-0514:00:00'` тощо. У такому вигляді MySQL його не виконає, пробіли треба повернути вручну. `seed_db.py` має ті самі дані й працює одразу.
-
-**MySQL.** Виправте `data.sql`, перевірте доступи в `config/app.yml` і імпортуйте скрипт, він сам створить базу:
+**MySQL.** Перевірте доступи в `config/app.yml` і імпортуйте скрипт, він сам створить базу:
 
 ```bash
 mysql -u root -p < data.sql
-```
-
-```bash
 python app.py
 ```
 
@@ -272,13 +258,7 @@ python app.py
 
 ```bash
 export USE_SQLITE=1
-```
-
-```bash
 python seed_db.py
-```
-
-```bash
 python app.py
 ```
 
@@ -290,7 +270,7 @@ python app.py
 pytest -v
 ```
 
-**Postman.** У `concert_ua.postman_collection.json` 13 запитів, `base_url` дорівнює `http://127.0.0.1:5000`. Запускайте по порядку, бо 1.5 видаляє майданчик 11, створений у 1.3. Запит 3.3 на SQLite дасть 400 через `performance_time`.
+**Postman.** У `concert_ua.postman_collection.json` 13 запитів, `base_url` дорівнює `http://127.0.0.1:5000`. Запускайте по порядку, бо 1.5 видаляє майданчик 11, створений у 1.3.
 
 ## Крайні випадки
 
@@ -305,7 +285,7 @@ pytest -v
 | від'ємна ціна, кінець події раніше за початок | проходить | проходить |
 | оплата без `transaction_reference` | 1048 → 400 | проходить з `null` |
 | неіснуючий `venue_id` у `seats` | 1452 → 400 | проходить |
-| дата чи час рядком у POST | проходить | 400 |
+| дата чи час ISO-рядком у POST/PUT | проходить | проходить |
 | видалити артиста з лайнапів | 200 | 200 |
 | видалити подію з проданими квитками | 1451 → 500 | 200, позиції замовлень висять |
 | видалити майданчик з місцями або клієнта із замовленнями | 500 | 500 |
@@ -323,4 +303,4 @@ SQLite не перевіряє зовнішні ключі, бо в `db.py` не
 
 Найбільший борг — дві схеми. Їх треба звести до одного джерела: перенести обмеження й індекси в `models.py` через `UniqueConstraint`, `Index` і `db.Enum`, а DDL генерувати міграціями Alembic. Заодно узгодити каскади в ORM з `RESTRICT` у DDL і ввімкнути `PRAGMA foreign_keys` для SQLite.
 
-Валідації немає ні в базі, ні в коді: не перевіряються дати, суми, статуси і те, що місце квитка належить майданчику його події. У seed-даних квитки 13–15 якраз прив'язані до місць з інших майданчиків. Обробку помилок теж треба доробити: `delete` повертає HTML 500, а 400 показує клієнту сирий SQL. З дрібниць: пароль MySQL лежить відкрито в `config/app.yml`, `setup.py` посилається на `app:main`, якого немає, а квитки, замовлення й оплати поки без тестів.
+Валідації немає ні в базі, ні в коді: не перевіряються дати, суми, статуси і те, що місце квитка належить майданчику його події. Обробку помилок теж треба доробити: `delete` повертає HTML 500, а 400 показує клієнту сирий SQL. З дрібниць: пароль MySQL лежить відкрито в `config/app.yml`, а квитки, замовлення й оплати поки без тестів.
