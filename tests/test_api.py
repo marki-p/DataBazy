@@ -15,7 +15,6 @@ def app():
     with app.app_context():
         db.create_all()
 
-        # Seed minimal test data
         v1 = Venue(name="НСК Олімпійський", city="Київ", address="вул. Велика Васильківська, 55", capacity=70000, contact_phone="+380442223344")
         v2 = Venue(name="!FESTrepublic", city="Львів", address="вул. Старознесенська, 24-26", capacity=3000, contact_phone="+380671234567")
         db.session.add_all([v1, v2])
@@ -101,7 +100,6 @@ def test_update_venue(client):
 
 
 def test_delete_venue(client):
-    # First create a new venue to delete safely
     res_create = client.post("/api/venues", json={
         "name": "Тестовий зал для видалення",
         "city": "Львів",
@@ -114,13 +112,11 @@ def test_delete_venue(client):
     assert res_del.status_code == 200
     assert res_del.get_json()["message"] == "Resource deleted successfully"
 
-    # Verify 404 on subsequent get
     res_check = client.get(f"/api/venues/{created_id}")
     assert res_check.status_code == 404
 
 
 def test_m1_venue_events(client):
-    # M:1 relationship from event to venue, query from venue side:
     res = client.get("/api/venues/1/events")
     assert res.status_code == 200
     data = res.get_json()
@@ -129,7 +125,6 @@ def test_m1_venue_events(client):
 
 
 def test_m1_customer_orders(client):
-    # Customer to orders
     res = client.get("/api/customers/1/orders")
     assert res.status_code == 200
     data = res.get_json()
@@ -138,7 +133,6 @@ def test_m1_customer_orders(client):
 
 
 def test_mm_event_artists(client):
-    # M:M junction query: for event 1, get all artists
     res = client.get("/api/events/1/artists")
     assert res.status_code == 200
     artists = res.get_json()
@@ -149,7 +143,6 @@ def test_mm_event_artists(client):
 
 
 def test_mm_artist_events(client):
-    # M:M junction query: for artist 1, get all events
     res = client.get("/api/artists/1/events")
     assert res.status_code == 200
     events = res.get_json()

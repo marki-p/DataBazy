@@ -2,14 +2,12 @@
 import sys
 import os
 
-# If launched without a terminal (e.g. double-click in GUI file manager)
 if not os.environ.get("IN_TERMINAL") and (not sys.stdin.isatty() or not sys.stdout.isatty()):
     os.environ["IN_TERMINAL"] = "1"
     import shutil
     if shutil.which("ghostty"):
         os.execvp("ghostty", ["ghostty", "-e", "/bin/bash", "-c", f"python3 '{os.path.abspath(__file__)}'; echo ''; read -p 'Натисніть Enter щоб закрити...'"])
 
-# Auto-activate local virtual environment if run directly with system Python
 if sys.prefix == getattr(sys, "base_prefix", sys.prefix):
     _project_dir = os.path.dirname(os.path.abspath(__file__))
     _venv_py = os.path.join(_project_dir, "venv", "bin", "python")
@@ -37,7 +35,6 @@ def seed():
             print(f"Error creating tables: {e}")
             return
 
-        # Check if already seeded
         if Venue.query.first():
             print("Database already contains data, skipping seed.")
             return

@@ -1,4 +1,3 @@
-# UI blueprint or static assets placeholder
 from flask import Blueprint, jsonify, Response
 
 ui_bp = Blueprint("ui", __name__, url_prefix="/")
