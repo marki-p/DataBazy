@@ -1,10 +1,5 @@
 USE `concert_ua_db`;
 
--- ============================================================================
--- 1. Додаткова таблиця (зв'язок 1:M з таблицею events без фізичного FK)
---    та службові таблиці-журнали для тригерів
--- ============================================================================
-
 CREATE TABLE IF NOT EXISTS `event_reviews` (
   `review_id` INT NOT NULL AUTO_INCREMENT,
   `event_id` INT NOT NULL,
@@ -41,11 +36,6 @@ INSERT IGNORE INTO `event_reviews` (`review_id`, `event_id`, `author_name`, `rat
 (3, 3, 'Надія Бондар', 4, 'Гарний виступ, але довга черга на вході.');
 
 DELIMITER $$
-
--- ============================================================================
--- 2. Тригери для забезпечення цілісності зв'язку 1:M (events -> event_reviews)
---    замість фізичного зовнішнього ключа
--- ============================================================================
 
 DROP TRIGGER IF EXISTS `trg_event_reviews_bi_fk`$$
 CREATE TRIGGER `trg_event_reviews_bi_fk`
@@ -94,11 +84,6 @@ BEGIN
     END IF;
 END$$
 
--- ============================================================================
--- 3. Три довільні тригери для таблиць поточної БД
--- ============================================================================
-
--- Тригер 1: таблиця-журнал зі штампом часу при видаленні з venues
 DROP TRIGGER IF EXISTS `trg_venues_after_delete_log`$$
 CREATE TRIGGER `trg_venues_after_delete_log`
 AFTER DELETE ON `venues`
@@ -108,7 +93,6 @@ BEGIN
     VALUES (OLD.`venue_id`, OLD.`name`, OLD.`city`, CURRENT_TIMESTAMP);
 END$$
 
--- Тригер 2: таблиця-журнал зі штампом часу при модифікації orders
 DROP TRIGGER IF EXISTS `trg_orders_after_update_log`$$
 CREATE TRIGGER `trg_orders_after_update_log`
 AFTER UPDATE ON `orders`
@@ -122,7 +106,6 @@ BEGIN
     );
 END$$
 
--- Тригер 3: заборонити видалення стрічок з таблиці payments
 DROP TRIGGER IF EXISTS `trg_payments_forbid_delete`$$
 CREATE TRIGGER `trg_payments_forbid_delete`
 BEFORE DELETE ON `payments`
@@ -131,10 +114,6 @@ BEGIN
     SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'Deleting payment records from payments table is forbidden';
 END$$
-
--- ============================================================================
--- 4. Користувацька функція (MIN, MAX, SUM, AVG для tickets.price)
--- ============================================================================
 
 DROP FUNCTION IF EXISTS `fn_ticket_price_stat`$$
 CREATE FUNCTION `fn_ticket_price_stat`(p_stat_type VARCHAR(10))
@@ -159,11 +138,6 @@ BEGIN
     RETURN v_result;
 END$$
 
--- ============================================================================
--- 5. Збережені процедури (5 штук, включно з курсором)
--- ============================================================================
-
--- Процедура 1: параметризована вставка нових значень у таблицю artists
 DROP PROCEDURE IF EXISTS `sp_insert_artist`$$
 CREATE PROCEDURE `sp_insert_artist`(
     IN p_name VARCHAR(150),
@@ -183,7 +157,6 @@ BEGIN
     WHERE `artist_id` = LAST_INSERT_ID();
 END$$
 
--- Процедура 2: реалізація зв'язку M:M (event_artists) за реально існуючими назвами
 DROP PROCEDURE IF EXISTS `sp_link_event_artist_by_names`$$
 CREATE PROCEDURE `sp_link_event_artist_by_names`(
     IN p_event_title VARCHAR(200),
@@ -223,7 +196,6 @@ BEGIN
     WHERE `event_id` = v_event_id AND `artist_id` = v_artist_id;
 END$$
 
--- Процедура 3 ("пакет"): вставка 10 стрічок у форматі Noname<№> у таблицю artists
 DROP PROCEDURE IF EXISTS `sp_insert_noname_artists`$$
 CREATE PROCEDURE `sp_insert_noname_artists`(
     IN p_start_num INT
@@ -253,7 +225,6 @@ BEGIN
     LIMIT 10;
 END$$
 
--- Процедура 4: виклик користувацької функції fn_ticket_price_stat у SELECT
 DROP PROCEDURE IF EXISTS `sp_get_ticket_price_stats`$$
 CREATE PROCEDURE `sp_get_ticket_price_stats`()
 BEGIN
@@ -264,8 +235,6 @@ BEGIN
         `fn_ticket_price_stat`('AVG') AS `avg_price`;
 END$$
 
--- Процедура 5: курсор із динамічним створенням 2 таблиць зі штампом часу
--- та випадковим пострічковим копіюванням даних із таблиці artists
 DROP PROCEDURE IF EXISTS `sp_split_artists_by_cursor`$$
 CREATE PROCEDURE `sp_split_artists_by_cursor`()
 BEGIN

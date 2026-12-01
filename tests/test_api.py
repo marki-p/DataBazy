@@ -146,7 +146,6 @@ def test_stored_procedure_controllers(client, monkeypatch):
 def test_stored_procedure_validation_errors(client):
     assert client.post("/api/procedures/artists", json={"name": "OnlyName"}).status_code == 400
     assert client.post("/api/procedures/event-artists", json={"event_title": "OnlyTitle"}).status_code == 400
-    # Calling on SQLite without MySQL raises error cleanly handled as HTTP 400
     assert client.get("/api/procedures/tickets/stats").status_code == 400
 
 

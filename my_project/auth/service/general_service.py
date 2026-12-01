@@ -7,7 +7,6 @@ class GeneralService:
         self.dao = dao
 
     def _coerce_temporal_fields(self, data):
-        """Convert ISO-formatted strings to Python temporal objects for Date/DateTime/Time columns."""
         if not isinstance(data, dict):
             return data
         parsed = dict(data)

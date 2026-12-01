@@ -28,7 +28,6 @@ def load_config():
         port = db_cfg.get("port", 3306)
         database = db_cfg.get("database", "concert_ua_db")
         
-        # Check if MySQL port is accessible, otherwise fallback to local SQLite for convenience
         import socket
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.settimeout(0.5)
@@ -44,7 +43,6 @@ def load_config():
         if is_mysql_up:
             database_uri = f"mysql+pymysql://{user}:{password}@{host}:{port}/{database}"
         else:
-            # Fallback to local SQLite if MySQL server is not active
             database_uri = "sqlite:///concert_ua.db"
 
     server_cfg = cfg.get("server", {})
